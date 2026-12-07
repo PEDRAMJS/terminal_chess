@@ -1,0 +1,5 @@
+.stockfish/
+.venv/
+__pycache__/
+/config.json
+/games/
