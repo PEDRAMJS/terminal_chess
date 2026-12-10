@@ -28,6 +28,7 @@ class Options:
     rotate_pvp: bool = True
     difficulty: str | None = None
     thinking_seconds: float = 1.0
+    revert_points: int = 3
     engine: str | None = None
     active_theme: str = DEFAULT_THEME
     themes: dict[str, ThemeProfile] = field(default_factory=dict)
@@ -69,6 +70,23 @@ def parse_thinking_seconds(value):
     if seconds <= 0 or not isfinite(seconds * 1000):
         raise ValueError(message)
     return seconds
+
+
+def parse_revert_points(value):
+    message = "Enter a whole number of revert points, or -1 for unlimited."
+    if not isinstance(value, str) and type(value) is not int:
+        raise ValueError(message)
+    try:
+        points = int(value)
+    except ValueError:
+        raise ValueError(message) from None
+    if points < -1:
+        raise ValueError(message)
+    return points
+
+
+def format_revert_points(points):
+    return "Unlimited" if points == -1 else str(points)
 
 
 def parse_hex_color(value):
@@ -121,7 +139,7 @@ def decode_options(data):
     defaults = Options()
     legacy_keys = {"piece_symbols", "board_colors"}
     unknown = data.keys() - legacy_keys - {
-        "elo", "rotate_pvp", "difficulty", "thinking_seconds", "engine", "active_theme", "themes",
+        "elo", "rotate_pvp", "difficulty", "thinking_seconds", "revert_points", "engine", "active_theme", "themes",
     }
     if unknown:
         raise ValueError(f"Unknown settings {', '.join(sorted(unknown))}.")
@@ -139,6 +157,10 @@ def decode_options(data):
     if type(thinking_seconds) not in (int, float):
         raise ValueError("thinking_seconds must be a positive number.")
     thinking_seconds = parse_thinking_seconds(thinking_seconds)
+    revert_points = data.get("revert_points", defaults.revert_points)
+    if type(revert_points) is not int:
+        raise ValueError("revert_points must be an integer.")
+    revert_points = parse_revert_points(revert_points)
     engine = data.get("engine")
     if engine is not None and (not isinstance(engine, str) or not engine.strip() or "\0" in engine):
         raise ValueError("engine must be an executable path or null.")
@@ -164,7 +186,7 @@ def decode_options(data):
         raise ValueError("active_theme must name an existing profile.")
     return Options(
         elo=elo, rotate_pvp=rotate_pvp, difficulty=difficulty, thinking_seconds=thinking_seconds,
-        engine=engine, active_theme=active, themes=themes,
+        revert_points=revert_points, engine=engine, active_theme=active, themes=themes,
     )
 
 

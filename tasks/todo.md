@@ -87,3 +87,21 @@
 ### Final checkpoint
 
 - [x] A user can save, restart the app, resume, inspect either PGN source, and start a playable continuation against either opponent. The README documents the controls and the full CLI suite passes.
+
+# Evaluation bar checklist
+
+## 1. Display position scores in Inspect
+
+- [ ] Add the opt-in setting and show a bar or text score in Inspect. Support centipawn scores, mate scores, and positions with a recorded board outcome.
+- [ ] Keep keyboard input responsive while the engine analyzes. Advance or retreat quickly and verify that only the score for the current position appears.
+- [ ] Use a scripted UCI engine to verify positive, negative, equal, mate, and missing scores. Resize an interactive terminal and verify the fallback at narrow widths and with `NO_COLOR=1`.
+
+Likely files are `chess.py`, `chess_engine.py`, `chess_settings.py`, `terminal_ui.py`, and `test_cli.py`.
+
+## 2. Display position scores in computer games
+
+- [ ] Reuse the Inspect bar in computer games and refresh it after a move, an engine reply, a rewind, a replay, or a successful load. Confirm score signs stay consistent when playing Black.
+- [ ] Verify that the opponent's configured strength and normal move timing work with the bar enabled. Verify that analysis failures leave the game playable and that leaving or loading another game closes the analyzer.
+- [ ] Exercise the two engine processes using a scripted UCI engine and run `.venv/bin/python -m unittest -v`.
+
+This task depends on task 1. Likely files are `chess.py`, `test_cli.py`, and `README.md`.

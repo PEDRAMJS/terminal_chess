@@ -1,8 +1,21 @@
 """PGN files stored alongside the application's settings."""
 
+from contextlib import contextmanager
 from datetime import datetime
+from itertools import count
 from pathlib import Path
+from shutil import copyfile
 from tempfile import NamedTemporaryFile
+
+
+@contextmanager
+def staged_file(directory, prefix=".pgn-"):
+    with NamedTemporaryFile(dir=directory, prefix=prefix, delete=False) as output:
+        temporary = Path(output.name)
+    try:
+        yield temporary
+    finally:
+        temporary.unlink(missing_ok=True)
 
 
 class GameLibrary:
@@ -66,7 +79,34 @@ class GameLibrary:
             raise ValueError("The file contains no PGN games.")
         return games
 
-    def save(self, board, result, white, black, *, computer_is_white=None):
+    def import_pgn(self, source):
+        if not source.is_file():
+            raise OSError("Choose a readable PGN file.")
+        self.directory.mkdir(parents=True, exist_ok=True)
+        with staged_file(self.directory) as temporary:
+            copyfile(source, temporary)
+            self.read(temporary)
+            for number in count(1):
+                stem = source.stem if number == 1 else f"{source.stem}-{number}"
+                destination = self.directory / f"{stem}.pgn"
+                try:
+                    destination.hardlink_to(temporary)
+                except FileExistsError:
+                    continue
+                return destination
+
+    def export_pgn(self, source, destination):
+        if destination.is_dir():
+            destination = destination / source.name
+        with staged_file(destination.parent) as temporary:
+            copyfile(source, temporary)
+            try:
+                destination.hardlink_to(temporary)
+            except FileExistsError:
+                raise ValueError(f"Destination already exists: {destination}") from None
+        return destination
+
+    def save(self, board, result, white, black, *, computer_is_white=None, revert_points=None, rewind_floor=0):
         game = self.pgn.Game.from_board(board)
         game.headers.update({
             "Date": datetime.now().strftime("%Y.%m.%d"),
@@ -76,18 +116,15 @@ class GameLibrary:
             "WhiteType": "program" if computer_is_white is True else "human",
             "BlackType": "program" if computer_is_white is False else "human",
         })
+        if revert_points is not None:
+            game.headers["RevertPoints"] = str(revert_points)
+        if rewind_floor:
+            game.headers["RewindFloor"] = str(rewind_floor)
         self.directory.mkdir(parents=True, exist_ok=True)
         prefix = datetime.now().strftime("game-%Y%m%d-%H%M%S-")
-        temporary = None
-        try:
-            with NamedTemporaryFile(
-                mode="w", encoding="utf-8", dir=self.directory, prefix=f".{prefix}", delete=False,
-            ) as output:
-                temporary = Path(output.name)
+        with staged_file(self.directory, f".{prefix}") as temporary:
+            with temporary.open("w", encoding="utf-8") as output:
                 game.accept(self.pgn.FileExporter(output))
             destination = temporary.with_name(f"{temporary.name[1:]}.pgn")
             destination.hardlink_to(temporary)
             return destination
-        finally:
-            if temporary is not None:
-                temporary.unlink(missing_ok=True)
